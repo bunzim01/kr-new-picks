@@ -65,8 +65,9 @@ button:focus-visible { outline: 2px solid var(--lamp); outline-offset: 2px; }
 #sizer { position: relative; overflow: hidden; }
 #world { position: absolute; left: 0; top: 0; width: 752px; transform-origin: 0 0; }
 #world.candle .seg { filter: brightness(.5) sepia(.4); }
-#world.lamp .seg { filter: brightness(.58) contrast(1.18) saturate(.9); }
-#world.lamp .actor img { filter: brightness(.78); }
+#world.lamp .seg { filter: none; }
+#world.lamp .actor img { filter: brightness(.62) sepia(.25); }
+#world.lamp .sky { filter: brightness(.6); }
 #world.lamp .hs { opacity: .7; }
 .btns button.on { border-color: var(--lamp); color: var(--lamp); }
 #world.shake { animation: shake .6s; }
@@ -212,7 +213,8 @@ button:focus-visible { outline: 2px solid var(--lamp); outline-offset: 2px; }
     { key: 'burger', name: '버거가게 구역', cost: 60 },
     { key: 'bath', name: '스파 구역', cost: 100 },
     { key: 'arcade', name: '오락실 구역', cost: 150 },
-    { key: 'green', name: '온실 구역', cost: 220 }
+    { key: 'green', name: '온실 구역', cost: 220 },
+    { key: 'wash', name: '욕실 구역', cost: 20 }
   ];
   var TOP_H = 700, DIG_H = 260, CW = 752, LX = 366, CEIL0 = 200, LIV_CEIL = 290, LIV_FEET = 660;
   // 구역 그림마다의 치수: h=그림 높이, ceil=맨 위층 천장, feet=층별 발 높이, band=층별 위·아래 경계
@@ -221,7 +223,8 @@ button:focus-visible { outline: 2px solid var(--lamp); outline-offset: 2px; }
     burger: { h: 1222, ceil: 218, feet: [600, 890, 1178], band: [[218, 626], [626, 920], [920, 1222]] },
     bath: { h: 1179, ceil: 200, feet: [570, 885, 1135], band: [[200, 608], [608, 922], [922, 1179]] },
     arcade: { h: 1164, ceil: 180, feet: [555, 825, 1110], band: [[180, 588], [588, 867], [867, 1164]] },
-    green: { h: 1236, ceil: 232, feet: [610, 867, 1182], band: [[232, 645], [645, 900], [900, 1236]] }
+    green: { h: 1236, ceil: 232, feet: [610, 867, 1182], band: [[232, 645], [645, 900], [900, 1236]] },
+    wash: { h: 1234, ceil: 218, feet: [588, 868, 1180], band: [[218, 640], [640, 895], [895, 1234]] }
   };
   var WNAME = { snow: '폭설', storm: '태풍', quake: '지진', fire: '산불', calm: '맑음' }, LNAME = ['약함', '보통', '최악'];
   function wtxt(w) { return w.type === 'calm' ? '맑음 · 고요' : WNAME[w.type] + ' · ' + LNAME[w.lvl]; }
@@ -281,7 +284,15 @@ button:focus-visible { outline: 2px solid var(--lamp); outline-offset: 2px; }
     { k: 5, f: 1, x: 150, iy: 772, e: '🚰', t: '물 정수하기', tx: 215, fr: ['box'], bob: 1, d: -1, hrs: .5, fx: { m: 5 }, daily: 1, sup: { water: 10 }, msg: '눈 녹인 물을 걸러 탱크를 채웠어요.' },
     { k: 5, f: 1, x: 540, iy: 742, e: '🐠', t: '수족관 구경', tx: 520, fr: ['relax'], d: 1, hrs: 1, fx: { m: 14, e: 4 }, msg: '물고기를 멍하니 바라봤어요. 마음이 고요해져요.' },
     { k: 5, f: 2, x: 220, iy: 1072, e: '🧺', t: '수확물 저장', fr: ['box'], bob: 1, d: -1, hrs: .5, fx: { m: 7, e: -3 }, msg: '병조림이 한 줄 더 늘었어요.' },
-    { k: 5, f: 2, x: 570, iy: 1042, e: '🍄', t: '버섯 따기', tx: 560, fr: ['harvest'], bob: 1, hrs: .5, fx: { m: 8 }, daily: 1, sup: { food: 8 }, msg: '통통한 버섯을 한 바구니 땄어요.' }
+    { k: 5, f: 2, x: 570, iy: 1042, e: '🍄', t: '버섯 따기', tx: 560, fr: ['harvest'], bob: 1, hrs: .5, fx: { m: 8 }, daily: 1, sup: { food: 8 }, msg: '통통한 버섯을 한 바구니 땄어요.' },
+
+    { k: 6, f: 0, x: 150, iy: 455, e: '🚿', t: '샤워실', tx: 150, fr: ['robe'], hide: 1, hrs: .5, fx: { c: 50, e: 6, m: 6 }, msg: '따뜻한 물줄기에 개운하게 씻었어요.' },
+    { k: 6, f: 0, x: 330, iy: 505, e: '🚽', t: '화장실', tx: 330, fr: ['stand'], hide: 1, hrs: .25, fx: { m: 4, c: 3 }, msg: '시원하게 볼일을 봤어요.' },
+    { k: 6, f: 0, x: 545, iy: 485, e: '🪥', t: '세면대', tx: 545, fr: ['teeth', 'teeth', 'towel'], ms: 900, hrs: .5, fx: { c: 22, m: 3 }, msg: '이도 닦고 세수도 했어요.' },
+    { k: 6, f: 1, x: 215, iy: 790, e: '🧺', t: '빨래하기', tx: 190, fr: ['box'], bob: 1, d: 1, hrs: 1, fx: { c: 12, m: 7, e: -4 }, msg: '세탁기가 돌아가는 소리가 포근해요. 보송보송한 옷이 생겼어요.' },
+    { k: 6, f: 1, x: 480, iy: 815, e: '🚽', t: '작은 화장실', tx: 480, fr: ['stand'], hide: 1, hrs: .25, fx: { m: 4, c: 3 }, msg: '아래층 화장실도 깨끗해요.' },
+    { k: 6, f: 2, x: 240, iy: 1070, e: '🧻', t: '욕실용품 정리', tx: 240, fr: ['box'], bob: 1, d: -1, hrs: .5, fx: { m: 6, e: -3 }, msg: '수건과 휴지를 가지런히 채워 넣었어요.' },
+    { k: 6, f: 2, x: 520, iy: 1050, e: '🔥', t: '보일러 점검', tx: 560, fr: ['box'], bob: 1, d: -1, hrs: .5, fx: { m: 7, e: -3 }, msg: '보일러가 웅웅 돌아가요. 오늘 밤도 따뜻하겠어요.' }
   ];
 
   var EVENTS = [
@@ -300,6 +311,10 @@ button:focus-visible { outline: 2px solid var(--lamp); outline-offset: 2px; }
   ];
 
 
+  ACTS.forEach(function (a) { a.key = SEGS[a.k].key; });
+  function segOf(key) { for (var i = 0; i < SEGS.length; i++) if (SEGS[i].key === key) return SEGS[i]; }
+  function zoneOf(a) { return state.zk.indexOf(a.key); }
+  function unbuilt() { return SEGS.filter(function (sg) { return state.zk.indexOf(sg.key) < 0; }); }
   var view = $('view'), sizer = $('sizer'), world = $('world'), segsEl = $('segs'), spotsEl = $('spots'), skiesEl = $('skies'), carsEl = $('cars');
   var scale = 1, C = 1, CANDS = [], WW = CW, WH = TOP_H, Z = [], F = [], ADJ = [], cars = [], hsMap = [];
   var busy = false, cmd = 0, follow = true, sleeping = null;
@@ -313,6 +328,8 @@ button:focus-visible { outline: 2px solid var(--lamp); outline-offset: 2px; }
     s.shirt = (s.shirt || 0) % NSHIRT;
     if (s.food == null) { s.food = 642; s.water = 428; }   // 처음엔 214일치 (하루 식량 3, 물 2)
     s.used = s.used || {}; s.cat = s.cat || { name: '', love: 0 };
+    s.zk = s.zk || SEGS.slice(0, s.unlocked).map(function (sg) { return sg.key; });
+    s.unlocked = s.zk.length;
     s.pos = s.pos || [[0, 0]];
     while (s.pos.length < s.unlocked) s.pos.push([0, s.pos.length]);
     return s;
@@ -343,7 +360,7 @@ button:focus-visible { outline: 2px solid var(--lamp); outline-offset: 2px; }
     P.forEach(function (q) { occ[q[0] + ',' + q[1]] = 1; });
     // 새 구역을 놓을 수 있는 자리: 기존 구역의 옆·아래·위 빈칸 (가로는 3칸까지)
     CANDS = [];
-    if (SEGS[n]) P.forEach(function (q) {
+    if (unbuilt().length) P.forEach(function (q) {
       [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(function (d) {
         var c = q[0] + d[0], rr = q[1] + d[1];
         if (c < 0 || c > 2 || rr < 0 || occ[c + ',' + rr]) return;
@@ -354,7 +371,7 @@ button:focus-visible { outline: 2px solid var(--lamp); outline-offset: 2px; }
     P.concat(CANDS.map(function (c) { return [c.col, c.row]; })).forEach(function (q) { C = Math.max(C, q[0] + 1); maxRow = Math.max(maxRow, q[1]); });
     Z = []; var rows = [];
     for (i = 0; i < n; i++) {
-      g = i > 0 ? GEO[SEGS[i].key] : null;
+      g = i > 0 ? GEO[state.zk[i]] : null;
       var z = { col: P[i][0], row: P[i][1], ox: P[i][0] * CW, g: g };
       if (i === 0) { z.crop = LIV_CEIL - CEIL0; z.h = 610; }
       else { z.crop = z.row === 0 ? g.ceil - CEIL0 : g.ceil - 14; z.h = g.h - z.crop; }
@@ -397,7 +414,7 @@ button:focus-visible { outline: 2px solid var(--lamp); outline-offset: 2px; }
     layout();
     segsEl.innerHTML = ''; spotsEl.innerHTML = ''; skiesEl.innerHTML = ''; carsEl.innerHTML = ''; hsMap = []; cars = [];
     var n = state.unlocked;
-    for (var k = 0; k < n; k++) addSeg(Z[k], SEGS[k].key, -Z[k].crop);
+    for (var k = 0; k < n; k++) addSeg(Z[k], state.zk[k], -Z[k].crop);
     world.style.backgroundColor = '#3a2014';
     // 위아래로 이어진 구역 사이 빈 땅에는 엘리베이터 통로를 그린다
     for (var u = 0; u < n; u++) for (var v = 0; v < n; v++) {
@@ -408,19 +425,19 @@ button:focus-visible { outline: 2px solid var(--lamp); outline-offset: 2px; }
       sh.style.cssText = 'left:' + (Z[u].ox + LX - 38) + 'px;top:' + top + 'px;height:' + (Z[v].oy - top + 10) + 'px';
       segsEl.appendChild(sh);
     }
-    var nx = SEGS[n];
+    var cheap = Math.min.apply(null, unbuilt().map(function (sg) { return sg.cost; }).concat([1e9]));
     CANDS.forEach(function (c) {
       var d = addSeg(c, 'living', -730), b = document.createElement('button'); d.classList.add('dig');
       b.type = 'button'; b.className = 'digbtn';
-      b.innerHTML = { down: '아래로 파기', side: '옆으로 넓히기', up: '위로 넓히기' }[c.dir] + '<small>' + nx.name + ' · 아늑함 ' + nx.cost + '</small>';
+      b.innerHTML = { down: '아래로 파기', side: '옆으로 넓히기', up: '위로 넓히기' }[c.dir] + '<small>새 구역 짓기 · 아늑함 ' + cheap + '부터</small>';
       b.onclick = function (ev) { ev.stopPropagation(); digAt(c); };
       d.appendChild(b);
     });
     ACTS.forEach(function (a, i) {
-      if (a.k >= n) return;
+      var zi = zoneOf(a); if (zi < 0) return;
       var el = document.createElement('button');
       el.type = 'button'; el.className = 'hs';
-      el.style.left = (Z[a.k].ox + a.x) + 'px'; el.style.top = wy(a.k, a.iy) + 'px';
+      el.style.left = (Z[zi].ox + a.x) + 'px'; el.style.top = wy(zi, a.iy) + 'px';
       el.innerHTML = '<i>' + a.e + '</i><span>' + a.t + '</span>';
       el.setAttribute('aria-label', a.t);
       el.onclick = function (ev) { ev.stopPropagation(); doAct(a, el); };
@@ -447,7 +464,7 @@ button:focus-visible { outline: 2px solid var(--lamp); outline-offset: 2px; }
   function addSeg(z, key, by) {
     var d = document.createElement('div');
     d.className = 'seg';
-    d.style.cssText = 'left:' + z.ox + 'px;top:' + z.oy + 'px;height:' + z.h + 'px;background-image:url(img/' + key + '.webp);background-position:0 ' + by + 'px';
+    d.dataset.k = key; d.style.cssText = 'left:' + z.ox + 'px;top:' + z.oy + 'px;height:' + z.h + 'px;background-image:url(img/' + (lampOn() ? 'night/' : '') + key + '.webp);background-position:0 ' + by + 'px';
     segsEl.appendChild(d); return d;
   }
   function fit() {
@@ -559,7 +576,8 @@ button:focus-visible { outline: 2px solid var(--lamp); outline-offset: 2px; }
     if ((a.daily || a.sp === 'scav') && state.used[ai] === state.day) { say(a.sp === 'scav' ? '오늘은 이미 다녀왔어요. 다음 맑은 날에 또 가요.' : '오늘은 이미 했어요. 내일 다시 오세요.'); return; }
     var id = ++cmd, ok = function () { return id === cmd; };
     follow = true; say(a.t + ' 하러 가는 중…');
-    if (!await moveTo(player, gfloor(a.k, a.f), Z[a.k].ox + (a.tx || a.x), ok)) return;
+    var zi = zoneOf(a); if (zi < 0) return;
+    if (!await moveTo(player, gfloor(zi, a.f), Z[zi].ox + (a.tx || a.x), ok)) return;
     busy = true;
     if (a.sp === 'sleep') { startSleep(a, el); return; }
     if (a.sp === 'scav') { scavenge(a); return; }
@@ -569,7 +587,10 @@ button:focus-visible { outline: 2px solid var(--lamp); outline-offset: 2px; }
     if (a.d) face(player, a.d);
     if (a.sp === 'peri') { view.scrollTo({ top: 0, behavior: 'smooth' }); follow = false; }
     if (a.sp === 'juke') tune();
+    if (a.hide) player.img.style.opacity = 0;   // 문 안이나 샤워 부스 안에 들어가 잠깐 안 보인다
     await act(a.e, a.fr, a.ms, { lift: a.lift, bob: a.bob }, 3600);
+    player.img.style.opacity = '';
+    if (a.hide && a.fr[0] === 'robe') { setAnim(player, ['robe']); await wait(1400); }
     hours(a.hrs || 1);
     var sp = special(a);
     if (a.sp === 'shirt') { setAnim(player, ['cheer']); await wait(900); }
@@ -700,11 +721,19 @@ button:focus-visible { outline: 2px solid var(--lamp); outline-offset: 2px; }
     world.appendChild(d); setTimeout(function () { d.remove(); }, 2300);
   }
   function digAt(c) {
-    var nx = SEGS[state.unlocked]; if (!nx || busy) return;
-    if (state.hearts < nx.cost) { say('아늑함이 ' + (nx.cost - state.hearts) + ' 더 필요해요. 이것저것 하며 지내다 보면 금방 모여요.'); return; }
-    state.pos.push([c.col, c.row]); state.hearts -= nx.cost; state.unlocked++; cmd++; build(); render(); save(); blip();
+    if (busy) return;
+    var opts = unbuilt().map(function (sg) {
+      return [sg.name + ' · 아늑함 ' + sg.cost + (state.hearts < sg.cost ? ' (부족)' : ''), function () { buildZone(c, sg); }];
+    });
+    opts.push(['닫기', function () {}]);
+    modal({ down: '아래로 파기', side: '옆으로 넓히기', up: '위로 넓히기' }[c.dir], '이 자리에 어떤 구역을 지을까요?\n지금 아늑함: ' + state.hearts, opts);
+  }
+  function buildZone(c, sg) {
+    if (state.hearts < sg.cost) { say('아늑함이 ' + (sg.cost - state.hearts) + ' 더 필요해요. 이것저것 하며 지내다 보면 금방 모여요.'); return; }
+    state.zk.push(sg.key); state.pos.push([c.col, c.row]); state.hearts -= sg.cost; state.unlocked = state.zk.length;
+    cmd++; build(); render(); save(); blip();
     var z = Z[state.unlocked - 1];
-    say(nx.name + '을(를) ' + (c.dir === 'side' ? '옆으로 넓혔어요!' : '새로 팠어요!') + (c.dir === 'side' ? ' 걸어서 가 보세요.' : ' 엘리베이터를 타고 가 보세요.'));
+    say(sg.name + '을(를) ' + (c.dir === 'side' ? '옆으로 넓혔어요! 걸어서 가 보세요.' : '새로 팠어요! 엘리베이터를 타고 가 보세요.'));
     view.scrollTo({ top: Math.max(0, (z.oy - 60) * scale), left: z.ox * scale, behavior: 'smooth' }); follow = false;
   }
 
@@ -720,16 +749,19 @@ button:focus-visible { outline: 2px solid var(--lamp); outline-offset: 2px; }
     var dl = daysLeft(); $('left').innerHTML = '<b>' + dl + '일</b> 버틸 수 있음'; $('left').classList.toggle('bad', dl < 10);
     var sb = hsMap[1]; if (sb) sb.style.opacity = w.type === 'calm' && state.used[1] !== state.day ? '' : '.4'; $('tmrw').classList.toggle('bad', f.lvl === 2);
     ['h', 'e', 'm', 'c'].forEach(function (k) { var el = $('b-' + k); el.style.setProperty('--v', s[k] + '%'); el.classList.toggle('low', s[k] < 25); });
-    var nx = SEGS[state.unlocked];
-    if (nx) Array.prototype.forEach.call(document.querySelectorAll('.digbtn'), function (b) { b.style.borderColor = state.hearts >= nx.cost ? '' : 'var(--line)'; });
+    var cheap = Math.min.apply(null, unbuilt().map(function (sg) { return sg.cost; }).concat([1e9]));
+    Array.prototype.forEach.call(document.querySelectorAll('.digbtn'), function (b) { b.style.borderColor = state.hearts >= cheap ? '' : 'var(--line)'; });
   }
   // 취침등: 완전 소등이 아니라 간접등만 남긴 어두운 모드 (밤잠을 잘 때는 자동으로 켜짐)
+  function lampOn() { return !!state.lamp || !!(sleeping && sleeping.night); }
   function applyLamp() {
-    world.classList.toggle('lamp', !!state.lamp || !!(sleeping && sleeping.night));
+    var on = lampOn();
+    world.classList.toggle('lamp', on);
+    Array.prototype.forEach.call(segsEl.querySelectorAll('.seg'), function (d) { d.style.backgroundImage = 'url(img/' + (on ? 'night/' : '') + d.dataset.k + '.webp)'; });
     $('lamp').textContent = state.lamp ? '취침등 끄기' : '취침등 켜기';
     $('lamp').classList.toggle('on', !!state.lamp);
   }
-  var GRADE = ['낡은 대피소', '아늑한 벙커', '아늑한 벙커', '근사한 벙커', '지하 리조트', '자급자족 낙원'];
+  var GRADE = ['낡은 대피소', '아늑한 벙커', '아늑한 벙커', '근사한 벙커', '근사한 벙커', '지하 리조트', '자급자족 낙원'];
   var MILE = { 7: 20, 30: 50, 100: 120, 200: 200, 365: 500 };   // 도장 개수별 보너스 아늑함
   function buzz(p) { try { if (navigator.vibrate) navigator.vibrate(p); } catch (e) {} }
   function say(t) { $('status').textContent = t; }
@@ -806,11 +838,12 @@ button:focus-visible { outline: 2px solid var(--lamp); outline-offset: 2px; }
   var tick = 0;
   setInterval(function () {   // 방 분위기 소리 (소리를 켰을 때만)
     if (!ac || sleeping || !F[player.floor]) return;
-    var z = SEGS[F[player.floor].zone].key, r = Math.random();
+    var z = state.zk[F[player.floor].zone], r = Math.random();
     if (z === 'arcade' && r < .5) note(400 + Math.floor(Math.random() * 8) * 110, 0, .07, 'square', .012);
     else if (z === 'bath' && r < .35) note(500 + Math.random() * 500, 0, .09, 'sine', .03);
     else if (z === 'burger' && r < .6) note(3000 + Math.random() * 3000, 0, .04, 'sawtooth', .006);
     else if (z === 'bedroom') { tick ^= 1; if (tick) note(1500, 0, .015, 'square', .01); }
+    else if (z === 'wash' && r < .3) note(600 + Math.random() * 400, 0, .08, 'sine', .025);
     else if (z === 'green' && r < .25) note(2400 + Math.random() * 900, 0, .06, 'sine', .015);
   }, 600);
   setInterval(function () {   // 산불: 불규칙한 타닥 소리
@@ -1009,7 +1042,7 @@ button:focus-visible { outline: 2px solid var(--lamp); outline-offset: 2px; }
     modal('더보기', '등급: ' + GRADE[state.unlocked - 1] + '\n구역 ' + state.unlocked + ' / ' + SEGS.length + '개 · ' + state.day + '일째', [
       ['내 캐릭터 위치로', function () { cam(true); }], ['앱으로 설치하기', installApp], ['처음부터 다시 하기', function () { setTimeout(resetGame, 50); }], ['닫기', function () {}]]);
   };
-  $('lamp').onclick = function () { state.lamp = !state.lamp; applyLamp(); save(); say(state.lamp ? '불을 낮췄어요. 간접등만 은은하게 남았어요.' : '불을 다시 환하게 켰어요.'); };
+  $('lamp').onclick = function () { state.lamp = !state.lamp; applyLamp(); save(); say(state.lamp ? '천장등을 껐어요. 간접등만 은은하게 남았어요.' : '천장등을 다시 켰어요.'); };
   function resetGame() {
     modal('처음부터 다시 할까요?', '지금까지의 날짜와 구역이 모두 사라져요.', [['계속하기', function () {}], ['처음부터', function () {
       cmd++; sleeping = null; busy = false; cat.hold = false; world.classList.remove('lamp', 'candle'); $('bubble').hidden = true;
