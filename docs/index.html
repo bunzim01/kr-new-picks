@@ -1039,7 +1039,7 @@ button:focus-visible { outline: 2px solid var(--lamp); outline-offset: 2px; }
     else say('브라우저 메뉴(⋮ 또는 ≡)에서 "앱 설치" 또는 "홈 화면에 추가"를 눌러 주세요.');
   }
   $('more').onclick = function () {
-    modal('더보기', '등급: ' + GRADE[state.unlocked - 1] + '\n구역 ' + state.unlocked + ' / ' + SEGS.length + '개 · ' + state.day + '일째', [
+    modal('더보기', '버전 12.07-2\n등급: ' + GRADE[state.unlocked - 1] + '\n구역 ' + state.unlocked + ' / ' + SEGS.length + '개 · ' + state.day + '일째', [
       ['내 캐릭터 위치로', function () { cam(true); }], ['앱으로 설치하기', installApp], ['처음부터 다시 하기', function () { setTimeout(resetGame, 50); }], ['닫기', function () {}]]);
   };
   $('lamp').onclick = function () { state.lamp = !state.lamp; applyLamp(); save(); say(state.lamp ? '천장등을 껐어요. 간접등만 은은하게 남았어요.' : '천장등을 다시 켰어요.'); };
@@ -1052,7 +1052,12 @@ button:focus-visible { outline: 2px solid var(--lamp); outline-offset: 2px; }
   }
 
   build(); idle(player); setAnim(cat, ['cat-sit']); render(); applyLamp(); cam(); preload();
-  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(function () {});
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+    var hadSW = !!navigator.serviceWorker.controller, reloaded = false;
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(function (r) { r.update(); }).catch(function () {});
+    // 새 버전이 설치되면 한 번만 다시 불러와 바로 반영한다
+    navigator.serviceWorker.addEventListener('controllerchange', function () { if (hadSW && !reloaded && !busy && !sleeping) { reloaded = true; location.reload(); } });
+  }
   requestAnimationFrame(fxLoop); catLoop();
   if (!state.intro) modal('포근한 벙커', '밖은 재난, 안은 내 세상.\n고양이 한 마리와 365일을 따뜻하게 지내 보세요.\n\n· 동그란 버튼을 누르면 캐릭터가 가서 행동해요\n· 바닥을 누르면 그곳으로 걸어가요\n· 잠은 한 번 더 누를 때까지 계속 자요\n· 아늑함을 모아 새 구역을 파요', [['시작하기', function () { state.intro = true; }]]);
 })();
