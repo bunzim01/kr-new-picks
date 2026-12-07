@@ -61,7 +61,7 @@ button:focus-visible { outline: 2px solid var(--lamp); outline-offset: 2px; }
 .bar.low i::after { background: var(--warn); }
 
 /* 월드 */
-#view { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; position: relative; background: var(--soil); }
+#view { flex: 1; min-height: 0; overflow: auto; position: relative; background: var(--soil); }
 #sizer { position: relative; overflow: hidden; }
 #world { position: absolute; left: 0; top: 0; width: 752px; transform-origin: 0 0; }
 #world.candle .seg { filter: brightness(.5) sepia(.4); }
@@ -75,7 +75,7 @@ button:focus-visible { outline: 2px solid var(--lamp); outline-offset: 2px; }
 .sky { position: absolute; top: 0; width: 752px; height: 168px; background-size: 752px auto; background-repeat: no-repeat; -webkit-mask-image: linear-gradient(#000 78%, transparent); mask-image: linear-gradient(#000 78%, transparent); pointer-events: none; }
 #fx { position: absolute; left: 0; top: 0; width: 752px; height: 170px; pointer-events: none; }
 .dig { display: grid; place-items: center; }
-.dig button { background: var(--panel); border: 2px solid var(--lamp); border-radius: 10px; padding: 22px 34px; font-size: 30px; line-height: 1.4; text-align: center; }
+.dig button { background: var(--panel); border: 2px solid var(--lamp); border-radius: 10px; padding: 22px 34px; font-size: 30px; max-width: 86%; line-height: 1.4; text-align: center; }
 .dig button small { display: block; color: var(--muted); font-size: 24px; }
 .dig button[disabled] { border-color: var(--line); color: var(--muted); cursor: default; }
 
@@ -143,6 +143,10 @@ button:focus-visible { outline: 2px solid var(--lamp); outline-offset: 2px; }
 .mg button { aspect-ratio: 1; min-height: 0 !important; padding: 0 !important; font-size: 34px !important; border-color: var(--line) !important; background: #120d0a !important; }
 .mg button.on { border-color: var(--lamp) !important; background: #3a2a1f !important; }
 .mg button.on::after { content: "🐭"; }
+/* 옆 구역으로 넘기는 화살표 */
+.pan { position: absolute; top: 50%; z-index: 6; width: 40px; height: 64px; margin-top: -32px; border: 1px solid var(--lamp); background: rgba(29,21,17,.85); color: var(--lamp); font-size: 18px; padding: 0; }
+#panL { left: env(safe-area-inset-left, 0px); border-radius: 0 10px 10px 0; border-left: 0; }
+#panR { right: env(safe-area-inset-right, 0px); border-radius: 10px 0 0 10px; border-right: 0; }
 /* 달력 도장 */
 .cal { display: grid; grid-template-columns: repeat(20, 1fr); gap: 2px; margin: 4px 0 14px; white-space: normal; }
 .cal i { aspect-ratio: 1; border-radius: 3px; background: #3a2c22; }
@@ -182,6 +186,9 @@ button:focus-visible { outline: 2px solid var(--lamp); outline-offset: 2px; }
       </div>
     </div>
   </div>
+
+  <button id="panL" class="pan" type="button" aria-label="왼쪽 구역 보기" hidden>◀</button>
+  <button id="panR" class="pan" type="button" aria-label="오른쪽 구역 보기" hidden>▶</button>
 
   <footer id="bar">
     <p id="status" aria-live="polite">동그란 버튼을 눌러 보세요.</p>
@@ -294,7 +301,7 @@ button:focus-visible { outline: 2px solid var(--lamp); outline-offset: 2px; }
 
 
   var view = $('view'), sizer = $('sizer'), world = $('world'), segsEl = $('segs'), spotsEl = $('spots'), skiesEl = $('skies'), carsEl = $('cars');
-  var scale = 1, C = 1, WW = CW, WH = TOP_H, Z = [], F = [], ADJ = [], cars = [], hsMap = [];
+  var scale = 1, C = 1, CANDS = [], WW = CW, WH = TOP_H, Z = [], F = [], ADJ = [], cars = [], hsMap = [];
   var busy = false, cmd = 0, follow = true, sleeping = null;
   var player = { el: $('player'), x: 440, y: 650, floor: 1, walk: 300 };
   var cat = { el: $('cat'), x: 560, y: 650, floor: 1, walk: 150, hold: false };
@@ -306,6 +313,8 @@ button:focus-visible { outline: 2px solid var(--lamp); outline-offset: 2px; }
     s.shirt = (s.shirt || 0) % NSHIRT;
     if (s.food == null) { s.food = 642; s.water = 428; }   // 처음엔 214일치 (하루 식량 3, 물 2)
     s.used = s.used || {}; s.cat = s.cat || { name: '', love: 0 };
+    s.pos = s.pos || [[0, 0]];
+    while (s.pos.length < s.unlocked) s.pos.push([0, s.pos.length]);
     return s;
   }
   norm(state);
@@ -327,36 +336,49 @@ button:focus-visible { outline: 2px solid var(--lamp); outline-offset: 2px; }
   function gfloor(k, f) { return k === 0 ? (f === 's' ? 0 : 1) : fid(k, f); }
   function wy(k, iy) { return Z[k].oy + iy - Z[k].crop; }
   function link(a, b, type) { ADJ[a].push({ to: b, type: type }); ADJ[b].push({ to: a, type: type }); }
+  function topF(k) { return k === 0 ? 1 : fid(k, 0); }
+  function botF(k) { return k === 0 ? 1 : fid(k, 2); }
   function layout() {
-    var vw = view.clientWidth, n = state.unlocked, i, g;
-    C = vw >= 1500 ? 3 : vw >= 900 ? 2 : 1; Z = []; WH = 0;
-    var rows = [], y = 0;
-    for (i = 0; i <= n; i++) {
-      var col = i % C, row = Math.floor(i / C), top0 = C > 1 && row === 0;
-      g = i < n && i > 0 ? GEO[SEGS[i].key] : null;
-      var z = { col: col, row: row, ox: col * CW, g: g };
-      if (i === 0) { z.crop = top0 ? LIV_CEIL - CEIL0 : 0; z.h = top0 ? 1344 - z.crop : TOP_H; }
-      else if (g) { z.crop = top0 ? g.ceil - CEIL0 : g.ceil - 14; z.h = g.h - z.crop; }
-      else { z.crop = 0; z.h = C === 1 ? DIG_H : 0; }
-      Z.push(z); rows[row] = Math.max(rows[row] || 0, i === 0 && top0 ? 700 : z.h);
-    }
-    rows = rows.map(function (h) { return h || 620; });
-    Z.forEach(function (z, i) {
-      var oy = 0; for (var r = 0; r < z.row; r++) oy += rows[r];
-      z.oy = oy; if (i === 0 && C > 1) z.h = rows[0]; if (i === n && !z.h) z.h = rows[z.row];
-      WH = Math.max(WH, oy + rows[z.row]);
+    var n = state.unlocked, P = state.pos.slice(0, n), occ = {}, i, g, r;
+    P.forEach(function (q) { occ[q[0] + ',' + q[1]] = 1; });
+    // 새 구역을 놓을 수 있는 자리: 기존 구역의 옆·아래·위 빈칸 (가로는 3칸까지)
+    CANDS = [];
+    if (SEGS[n]) P.forEach(function (q) {
+      [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(function (d) {
+        var c = q[0] + d[0], rr = q[1] + d[1];
+        if (c < 0 || c > 2 || rr < 0 || occ[c + ',' + rr]) return;
+        occ[c + ',' + rr] = 1; CANDS.push({ col: c, row: rr, dir: d[1] === 1 ? 'down' : d[1] === -1 ? 'up' : 'side' });
+      });
     });
-    WW = CW * C;
+    C = 1; var maxRow = 0;
+    P.concat(CANDS.map(function (c) { return [c.col, c.row]; })).forEach(function (q) { C = Math.max(C, q[0] + 1); maxRow = Math.max(maxRow, q[1]); });
+    Z = []; var rows = [];
+    for (i = 0; i < n; i++) {
+      g = i > 0 ? GEO[SEGS[i].key] : null;
+      var z = { col: P[i][0], row: P[i][1], ox: P[i][0] * CW, g: g };
+      if (i === 0) { z.crop = LIV_CEIL - CEIL0; z.h = 610; }
+      else { z.crop = z.row === 0 ? g.ceil - CEIL0 : g.ceil - 14; z.h = g.h - z.crop; }
+      Z.push(z); rows[z.row] = Math.max(rows[z.row] || 0, z.h);
+    }
+    for (r = 0; r <= maxRow; r++) rows[r] = rows[r] || 420;
+    var oys = [0]; for (r = 1; r <= maxRow + 1; r++) oys[r] = oys[r - 1] + rows[r - 1];
+    Z.forEach(function (z, i) { z.oy = oys[z.row]; if (i === 0) z.h = Math.min(1344 - z.crop, rows[0]); });
+    CANDS.forEach(function (c) { c.ox = c.col * CW; c.oy = oys[c.row]; c.h = rows[c.row]; });
+    WW = CW * C; WH = oys[maxRow + 1];
     F = [{ zone: 0, ox: Z[0].ox, y: wy(0, 338), top: wy(0, 170), bot: wy(0, 290) }, { zone: 0, ox: Z[0].ox, y: wy(0, LIV_FEET), top: wy(0, 290), bot: wy(0, 700) }];
     for (var k = 1; k < n; k++) for (var j = 0; j < 3; j++) { g = Z[k].g; F.push({ zone: k, ox: Z[k].ox, y: wy(k, g.feet[j]), top: wy(k, g.band[j][0]), bot: wy(k, g.band[j][1]) }); }
     F.forEach(function (f) { f.lx = f.ox + LX; });
     ADJ = F.map(function () { return []; });
     link(0, 1, 'v');
     for (k = 1; k < n; k++) { link(fid(k, 0), fid(k, 1), 'v'); link(fid(k, 1), fid(k, 2), 'v'); }
-    for (k = 0; k < n; k++) {
-      if (C === 1) { if (k + 1 < n) link(k === 0 ? 1 : fid(k, 2), fid(k + 1, 0), 'v'); continue; }
-      if (k + 1 < n && Z[k + 1].row === Z[k].row) { if (k === 0) link(1, fid(1, 0), 'h'); else for (j = 0; j < 3; j++) link(fid(k, j), fid(k + 1, j), 'h'); }
-      if (k + C < n) link(k === 0 ? 1 : fid(k, 2), fid(k + C, 0), 'v');
+    // 옆 구역은 같은 층끼리 걸어서, 위아래 구역은 엘리베이터로 잇는다
+    for (var a = 0; a < n; a++) for (var b = a + 1; b < n; b++) {
+      var A = Z[a], B = Z[b];
+      if (A.row === B.row && Math.abs(A.col - B.col) === 1) {
+        if (a === 0) link(1, fid(b, 0), 'h'); else for (j = 0; j < 3; j++) link(fid(a, j), fid(b, j), 'h');
+      } else if (A.col === B.col && Math.abs(A.row - B.row) === 1) {
+        var up = A.row < B.row ? a : b, dn = up === a ? b : a; link(botF(up), topF(dn), 'v');
+      }
     }
   }
   function bfs(from, to) {
@@ -377,17 +399,23 @@ button:focus-visible { outline: 2px solid var(--lamp); outline-offset: 2px; }
     var n = state.unlocked;
     for (var k = 0; k < n; k++) addSeg(Z[k], SEGS[k].key, -Z[k].crop);
     world.style.backgroundColor = '#3a2014';
-    if (C > 1 && n > C) {   // 거실 아래로 이어지는 통로
+    // 위아래로 이어진 구역 사이 빈 땅에는 엘리베이터 통로를 그린다
+    for (var u = 0; u < n; u++) for (var v = 0; v < n; v++) {
+      if (Z[v].col !== Z[u].col || Z[v].row !== Z[u].row + 1) continue;
+      var top = u === 0 ? wy(0, 692) : Z[u].oy + Z[u].h - 10;
+      if (Z[v].oy - top < 6) continue;
       var sh = document.createElement('div'); sh.className = 'shaftx';
-      sh.style.cssText = 'left:' + (Z[0].ox + LX - 38) + 'px;top:' + wy(0, 692) + 'px;height:' + (Z[C].oy - wy(0, 692) + 8) + 'px';
+      sh.style.cssText = 'left:' + (Z[u].ox + LX - 38) + 'px;top:' + top + 'px;height:' + (Z[v].oy - top + 10) + 'px';
       segsEl.appendChild(sh);
     }
-    var dz = Z[n], dig = addSeg(dz, 'living', -730); dig.classList.add('dig');
-    var nx = SEGS[n], b = document.createElement('button');
-    b.type = 'button'; b.id = 'digbtn';
-    if (nx) { b.innerHTML = '새 구역 파기 · ' + nx.name + '<small>아늑함 ' + nx.cost + ' 필요</small>'; b.onclick = function (ev) { ev.stopPropagation(); digNext(); }; }
-    else { b.innerHTML = '여기가 마지막 구역<small>새 구역은 다음 업데이트에</small>'; b.disabled = true; }
-    dig.appendChild(b);
+    var nx = SEGS[n];
+    CANDS.forEach(function (c) {
+      var d = addSeg(c, 'living', -730), b = document.createElement('button'); d.classList.add('dig');
+      b.type = 'button'; b.className = 'digbtn';
+      b.innerHTML = { down: '아래로 파기', side: '옆으로 넓히기', up: '위로 넓히기' }[c.dir] + '<small>' + nx.name + ' · 아늑함 ' + nx.cost + '</small>';
+      b.onclick = function (ev) { ev.stopPropagation(); digAt(c); };
+      d.appendChild(b);
+    });
     ACTS.forEach(function (a, i) {
       if (a.k >= n) return;
       var el = document.createElement('button');
@@ -414,7 +442,7 @@ button:focus-visible { outline: 2px solid var(--lamp); outline-offset: 2px; }
       a.x = F[a.floor].ox + (keep ? keep[i] : a.x); a.y = F[a.floor].y; place(a);
     });
     if (sleeping) { sleeping.el = hsMap[ACTS.indexOf(sleeping.a)]; markSleep(true); }
-    weatherFx(); fit();
+    weatherFx(); fit(); setTimeout(pans, 0);
   }
   function addSeg(z, key, by) {
     var d = document.createElement('div');
@@ -423,9 +451,11 @@ button:focus-visible { outline: 2px solid var(--lamp); outline-offset: 2px; }
     segsEl.appendChild(d); return d;
   }
   function fit() {
-    scale = view.clientWidth / WW;
+    // 폰은 한 칸이 화면 폭에 꽉 차고, 넓은 화면은 2~3칸까지 한눈에 보인다. 넘치면 옆으로 밀어서 본다.
+    var vw = view.clientWidth, vc = vw >= 1500 ? 3 : vw >= 900 ? 2 : 1;
+    scale = vw / (CW * Math.min(C, vc));
     world.style.transform = 'scale(' + scale + ')';
-    sizer.style.height = WH * scale + 'px';
+    sizer.style.height = WH * scale + 'px'; sizer.style.width = WW * scale + 'px';
   }
 
   // ── 그림(스프라이트) ──
@@ -454,8 +484,8 @@ button:focus-visible { outline: 2px solid var(--lamp); outline-offset: 2px; }
     });
   }, 40);
   function cam(smooth) {
-    var t = Math.max(0, player.y * scale - view.clientHeight * .62);
-    if (smooth) view.scrollTo({ top: t, behavior: 'smooth' }); else view.scrollTop = t;
+    var t = Math.max(0, player.y * scale - view.clientHeight * .62), l = Math.max(0, (Math.floor(player.x / CW) * CW + CW / 2) * scale - view.clientWidth / 2);   // 캐릭터가 있는 구역을 가운데로
+    if (smooth) view.scrollTo({ top: t, left: l, behavior: 'smooth' }); else { view.scrollTop = t; view.scrollLeft = l; }
   }
 
   // ── 이동: 같은 층은 걷고, 층 사이는 엘리베이터 ──
@@ -669,12 +699,13 @@ button:focus-visible { outline: 2px solid var(--lamp); outline-offset: 2px; }
     d.style.left = Math.max(ox + 200, Math.min(ox + 552, player.x)) + 'px'; d.style.top = (player.y - 290) + 'px';
     world.appendChild(d); setTimeout(function () { d.remove(); }, 2300);
   }
-  function digNext() {
+  function digAt(c) {
     var nx = SEGS[state.unlocked]; if (!nx || busy) return;
     if (state.hearts < nx.cost) { say('아늑함이 ' + (nx.cost - state.hearts) + ' 더 필요해요. 이것저것 하며 지내다 보면 금방 모여요.'); return; }
-    state.hearts -= nx.cost; state.unlocked++; cmd++; build(); render(); save(); blip();
-    say(nx.name + '을(를) 새로 팠어요! 엘리베이터를 타고 가 보세요.');
-    view.scrollTo({ top: Math.max(0, (Z[state.unlocked - 1].oy - 60) * scale), behavior: 'smooth' }); follow = false;
+    state.pos.push([c.col, c.row]); state.hearts -= nx.cost; state.unlocked++; cmd++; build(); render(); save(); blip();
+    var z = Z[state.unlocked - 1];
+    say(nx.name + '을(를) ' + (c.dir === 'side' ? '옆으로 넓혔어요!' : '새로 팠어요!') + (c.dir === 'side' ? ' 걸어서 가 보세요.' : ' 엘리베이터를 타고 가 보세요.'));
+    view.scrollTo({ top: Math.max(0, (z.oy - 60) * scale), left: z.ox * scale, behavior: 'smooth' }); follow = false;
   }
 
   // ── 화면 갱신 ──
@@ -689,8 +720,8 @@ button:focus-visible { outline: 2px solid var(--lamp); outline-offset: 2px; }
     var dl = daysLeft(); $('left').innerHTML = '<b>' + dl + '일</b> 버틸 수 있음'; $('left').classList.toggle('bad', dl < 10);
     var sb = hsMap[1]; if (sb) sb.style.opacity = w.type === 'calm' && state.used[1] !== state.day ? '' : '.4'; $('tmrw').classList.toggle('bad', f.lvl === 2);
     ['h', 'e', 'm', 'c'].forEach(function (k) { var el = $('b-' + k); el.style.setProperty('--v', s[k] + '%'); el.classList.toggle('low', s[k] < 25); });
-    var b = $('digbtn'), nx = SEGS[state.unlocked];
-    if (b && nx) b.style.borderColor = state.hearts >= nx.cost ? '' : 'var(--line)';
+    var nx = SEGS[state.unlocked];
+    if (nx) Array.prototype.forEach.call(document.querySelectorAll('.digbtn'), function (b) { b.style.borderColor = state.hearts >= nx.cost ? '' : 'var(--line)'; });
   }
   // 취침등: 완전 소등이 아니라 간접등만 남긴 어두운 모드 (밤잠을 잘 때는 자동으로 켜짐)
   function applyLamp() {
@@ -715,7 +746,7 @@ button:focus-visible { outline: 2px solid var(--lamp); outline-offset: 2px; }
   // ── 날씨 연출 ──
   var fxc = $('fx').getContext('2d'), parts = [], still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   function weatherFx() {
-    var t = state.weather.type, img = t === 'storm' ? (C > 1 ? 'url(img/bedroom.webp)' : 'none') : 'url(img/cross-' + t + '.webp)';
+    var t = state.weather.type, img = t === 'storm' ? 'url(img/bedroom.webp)' : 'url(img/cross-' + t + '.webp)';
     Array.prototype.forEach.call(skiesEl.children, function (s) { s.style.backgroundImage = img; });
     parts = []; var n = (t === 'calm' ? 0 : t === 'quake' ? 25 : 70 + state.weather.lvl * 50) * C;
     for (var i = 0; i < n; i++) parts.push({ x: Math.random() * WW, y: Math.random() * 150, s: Math.random() * .8 + .6 });
@@ -947,10 +978,16 @@ button:focus-visible { outline: 2px solid var(--lamp); outline-offset: 2px; }
   });
   view.addEventListener('pointerdown', function () { follow = false; });
   view.addEventListener('scroll', wind, { passive: true });
-  window.addEventListener('resize', function () {
-    var vw = view.clientWidth, nc = vw >= 1500 ? 3 : vw >= 900 ? 2 : 1;
-    if (nc !== C) { if (!busy) cmd++; build(); cam(); } else fit();
-  });
+  window.addEventListener('resize', function () { fit(); cam(); pans(); });
+  // 옆에 구역(또는 넓힐 자리)이 화면 밖에 있으면 가장자리에 화살표를 보여준다
+  function pans() {
+    var max = view.scrollWidth - view.clientWidth;
+    $('panL').hidden = !(max > 4 && view.scrollLeft > 4);
+    $('panR').hidden = !(max > 4 && view.scrollLeft < max - 4);
+  }
+  view.addEventListener('scroll', pans, { passive: true });
+  $('panL').onclick = function () { follow = false; view.scrollBy({ left: -CW * scale, behavior: 'smooth' }); };
+  $('panR').onclick = function () { follow = false; view.scrollBy({ left: CW * scale, behavior: 'smooth' }); };
   $('snd').onclick = soundOn;
   // 달력: 하루가 지날 때마다 도장이 하나씩 찍힌다
   $('cal').onclick = function () {
