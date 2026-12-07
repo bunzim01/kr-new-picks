@@ -135,6 +135,14 @@ button:focus-visible { outline: 2px solid var(--lamp); outline-offset: 2px; }
   .btns button { min-width: 110px; }
   #status { font-size: 15px; }
 }
+#left b { color: var(--lamp); } #left.bad b { color: var(--warn); }
+#modal .card { max-height: 92%; overflow-y: auto; }
+#modal input { width: 100%; min-height: 46px; border-radius: 8px; border: 1px solid var(--line); background: #120d0a; color: var(--cream); font: inherit; font-size: 17px; padding: 8px 12px; }
+/* 오락실 미니게임 */
+.mg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 4px 0 12px; }
+.mg button { aspect-ratio: 1; min-height: 0 !important; padding: 0 !important; font-size: 34px !important; border-color: var(--line) !important; background: #120d0a !important; }
+.mg button.on { border-color: var(--lamp) !important; background: #3a2a1f !important; }
+.mg button.on::after { content: "🐭"; }
 /* 달력 도장 */
 .cal { display: grid; grid-template-columns: repeat(20, 1fr); gap: 2px; margin: 4px 0 14px; white-space: normal; }
 .cal i { aspect-ratio: 1; border-radius: 3px; background: #3a2c22; }
@@ -149,7 +157,7 @@ button:focus-visible { outline: 2px solid var(--lamp); outline-offset: 2px; }
 <div id="app">
   <header id="hud">
     <div class="row"><b id="day">1일째</b><span id="clock">07:00</span><span id="hearts">아늑함 0</span></div>
-    <div class="chips"><span class="chip" id="today">오늘 <b>폭설</b></span><span class="chip" id="tmrw">내일 예보 <b>폭설</b></span><span class="chip" id="grade"></span></div>
+    <div class="chips"><span class="chip" id="today">오늘 <b>폭설</b></span><span class="chip" id="tmrw">내일 예보 <b>폭설</b></span><span class="chip" id="left"></span><span class="chip" id="grade"></span></div>
     <div class="bars">
       <div class="bar" id="b-h">배부름<i></i></div>
       <div class="bar" id="b-e">에너지<i></i></div>
@@ -196,7 +204,8 @@ button:focus-visible { outline: 2px solid var(--lamp); outline-offset: 2px; }
     { key: 'bedroom', name: '침실 구역', cost: 30 },
     { key: 'burger', name: '버거가게 구역', cost: 60 },
     { key: 'bath', name: '스파 구역', cost: 100 },
-    { key: 'arcade', name: '오락실 구역', cost: 150 }
+    { key: 'arcade', name: '오락실 구역', cost: 150 },
+    { key: 'green', name: '온실 구역', cost: 220 }
   ];
   var TOP_H = 700, DIG_H = 260, CW = 752, LX = 366, CEIL0 = 200, LIV_CEIL = 290, LIV_FEET = 660;
   // 구역 그림마다의 치수: h=그림 높이, ceil=맨 위층 천장, feet=층별 발 높이, band=층별 위·아래 경계
@@ -204,20 +213,26 @@ button:focus-visible { outline: 2px solid var(--lamp); outline-offset: 2px; }
     bedroom: { h: 1249, ceil: 200, feet: [577, 883, 1200], band: [[200, 610], [610, 910], [910, 1249]] },
     burger: { h: 1222, ceil: 218, feet: [600, 890, 1178], band: [[218, 626], [626, 920], [920, 1222]] },
     bath: { h: 1179, ceil: 200, feet: [570, 885, 1135], band: [[200, 608], [608, 922], [922, 1179]] },
-    arcade: { h: 1164, ceil: 180, feet: [555, 825, 1110], band: [[180, 588], [588, 867], [867, 1164]] }
+    arcade: { h: 1164, ceil: 180, feet: [555, 825, 1110], band: [[180, 588], [588, 867], [867, 1164]] },
+    green: { h: 1236, ceil: 232, feet: [610, 867, 1182], band: [[232, 645], [645, 900], [900, 1236]] }
   };
-  var WNAME = { snow: '폭설', storm: '태풍', quake: '지진', fire: '산불' }, LNAME = ['약함', '보통', '최악'];
+  var WNAME = { snow: '폭설', storm: '태풍', quake: '지진', fire: '산불', calm: '맑음' }, LNAME = ['약함', '보통', '최악'];
+  function wtxt(w) { return w.type === 'calm' ? '맑음 · 고요' : WNAME[w.type] + ' · ' + LNAME[w.lvl]; }
   var SNAME = { h: '배부름', e: '에너지', m: '기분', c: '청결' };
   var NSHIRT = 5, K = .45, KC = .34, NOVAR = { robe: 1 };
   var SPR = {"cat-stand": [255, 219, 127.5], "cat-walk": [260, 218, 130.0], "cat-sit": [141, 218, 70.5], "cat-sleep": [237, 126, 118.5], "cat-groom": [157, 203, 78.5], "cat-stretch": [268, 225, 134.0], "cat-belly": [256, 123, 128.0], "cat-look": [131, 224, 65.5], "stand": [125, 422, 61.5], "sit": [174, 344, 40.5], "climb": [153, 431, 76.5], "cheer": [170, 432, 94.5], "eat1": [181, 354, 57.5], "eat2": [182, 353, 43.5], "read1": [178, 354, 42.5], "read2": [176, 354, 54.5], "can": [177, 354, 73.5], "popcorn": [183, 347, 59.5], "sip": [181, 348, 57.0], "knit": [177, 348, 46.5], "write": [178, 346, 53.5], "relax": [204, 347, 39.5], "pad1": [187, 341, 85.0], "pad2": [203, 402, 81.0], "teeth": [163, 422, 87.0], "towel": [110, 419, 54.5], "cook": [201, 423, 73.0], "box": [145, 412, 40.0], "arcade": [189, 392, 89.5], "soda": [159, 420, 85.0], "dance1": [125, 465, 64.5], "dance2": [176, 409, 72.5], "pet": [223, 281, 101.5], "stretch": [125, 465, 62.0], "shirtup": [148, 417, 57.5], "robe": [137, 448, 68.0], "sleepy": [133, 416, 73.5], "w1": [190, 412, 84.0], "w2": [159, 412, 70.5], "w3": [131, 418, 46.0], "w4": [204, 411, 90.0], "w5": [162, 412, 73.0], "w6": [130, 418, 45.5], "sleep": [311, 90, 155.5], "nap": [409, 80, 204.5]};
   ['sit', 'eat1', 'eat2', 'read1', 'read2', 'can', 'popcorn', 'sip', 'knit', 'write', 'pad1'].forEach(function (n) { SPR[n][2] = 45; });
   SPR.relax[2] = 62; SPR.pad2[2] = 82;
+  SPR.bath = [182, 189, 91]; SPR.water = [224, 419, 71.5]; SPR.harvest = [137, 422, 64.5]; SPR.parka = [221, 422, 107]; SPR.wand = [200, 418, 71];
+  NOVAR.bath = NOVAR.harvest = NOVAR.parka = 1;
   var WALK = ['w1', 'w2', 'w3', 'w4', 'w5', 'w6'];
 
   // 행동 목록: k=구역, f=층('s'=입구 통로), x/iy=버튼 위치(그림 좌표), tx=캐릭터가 서는 곳
   // fr=동작 그림(여러 장이면 번갈아 보여줌), ms=그림 바뀌는 간격, d=바라보는 방향, lift=가구 위에 올라간 높이
   var ACTS = [
     { k: 0, f: 's', x: 372, iy: 222, e: '🔭', t: '바깥 보기', fr: ['climb'], hrs: .5, fx: { m: 6 }, sp: 'peri' },
+    { k: 0, f: 's', x: 262, iy: 215, e: '🎒', t: '지상 파밍', tx: 372, sp: 'scav' },
+    { k: 0, f: 0, x: 508, iy: 372, e: '📻', t: '라디오', tx: 470, sp: 'radio' },
     { k: 0, f: 0, x: 130, iy: 520, e: '😴', t: '소파에서 자기', tx: 215, sp: 'sleep', rest: 70, lift: 70 },
     { k: 0, f: 0, x: 262, iy: 440, e: '📖', t: '책 읽기', tx: 250, fr: ['read1', 'read1', 'read1', 'read2'], ms: 900, d: 1, hrs: 1.5, fx: { m: 12, e: 4 }, msg: '눈보라 소리를 들으며 책장이 술술 넘어가요.' },
     { k: 0, f: 0, x: 300, iy: 600, e: '🥫', t: '통조림 먹기', tx: 310, fr: ['can'], bob: 1, d: 1, hrs: 1, fx: { h: 30, m: 2 }, msg: '오늘도 통조림. 버거가게가 있으면 좋을 텐데.' },
@@ -239,19 +254,27 @@ button:focus-visible { outline: 2px solid var(--lamp); outline-offset: 2px; }
     { k: 2, f: 1, x: 180, iy: 758, e: '🗄️', t: '식량 창고 정리', fr: ['box'], bob: 1, d: -1, hrs: 1, fx: { m: 8, e: -5 }, msg: '선반이 빈틈없이 꽉 찼어요. 마음이 놓여요.' },
     { k: 2, f: 2, x: 668, iy: 1058, e: '🧃', t: '음료 꺼내 마시기', tx: 625, fr: ['soda', 'soda', 'stand'], ms: 900, d: 1, hrs: .5, fx: { h: 8, m: 6 }, msg: '시원한 탄산 한 병.' },
 
-    { k: 3, f: 0, x: 300, iy: 475, e: '🛁', t: '반신욕', tx: 300, fr: ['relax'], d: 1, lift: 18, hrs: 1, fx: { c: 60, m: 14, e: 5 }, msg: '따뜻한 물에 몸을 담갔어요. 바깥 바람 소리가 아득해요.' },
+    { k: 3, f: 0, x: 300, iy: 475, e: '🛁', t: '반신욕', tx: 357, fr: ['bath'], lift: 62, hrs: 1, fx: { c: 60, m: 14, e: 5 }, msg: '따뜻한 물에 몸을 담갔어요. 바깥 바람 소리가 아득해요.' },
     { k: 3, f: 0, x: 140, iy: 435, e: '🚿', t: '샤워', fr: ['robe', 'towel'], ms: 1500, hrs: .5, fx: { c: 45, e: 5 }, msg: '개운하게 샤워했어요.' },
     { k: 3, f: 0, x: 590, iy: 445, e: '🪥', t: '양치·세수', fr: ['teeth'], bob: 1, d: 1, hrs: .5, fx: { c: 22, m: 3 }, msg: '뽀득뽀득.' },
     { k: 3, f: 1, x: 505, iy: 735, e: '♨️', t: '사우나', fr: ['relax'], d: 1, hrs: 1, fx: { c: 20, m: 15, e: -5 }, msg: '땀을 쭉 빼고 나니 몸이 노곤해요.' },
-    { k: 3, f: 1, x: 648, iy: 785, e: '🫧', t: '자쿠지', tx: 640, fr: ['relax'], d: -1, lift: 20, hrs: 1, fx: { c: 25, m: 16 }, msg: '보글보글 거품 속에서 한숨 돌려요.' },
+    { k: 3, f: 1, x: 648, iy: 785, e: '🫧', t: '자쿠지', tx: 648, fr: ['bath'], lift: 66, hrs: 1, fx: { c: 25, m: 16 }, msg: '보글보글 거품 속에서 한숨 돌려요.' },
     { k: 3, f: 2, x: 180, iy: 1065, e: '😌', t: '선베드 낮잠', tx: 185, fr: ['nap'], lift: 50, hrs: 2, fx: { e: 28, m: 8 }, msg: '선베드에서 깜빡 졸았어요.' },
 
-    { k: 4, f: 0, x: 120, iy: 420, e: '🕹️', t: '오락기 한 판', tx: 190, fr: ['arcade'], bob: 2, d: -1, hrs: 1, fx: { m: 15, e: -5 }, sp: 'score' },
+    { k: 4, f: 0, x: 120, iy: 420, e: '🕹️', t: '오락기 한 판', tx: 190, fr: ['arcade'], bob: 2, d: -1, hrs: 1, fx: { m: 15, e: -5 }, sp: 'game' },
     { k: 4, f: 0, x: 440, iy: 470, e: '🏒', t: '에어하키', tx: 255, fr: ['arcade'], bob: 2, d: 1, hrs: 1, fx: { m: 12, e: -7 }, msg: '고양이가 퍽을 쫓아다녀서 졌어요.' },
     { k: 4, f: 0, x: 545, iy: 390, e: '🎯', t: '핀볼', tx: 520, fr: ['arcade'], bob: 2, d: 1, hrs: 1, fx: { m: 12, e: -4 }, sp: 'score' },
     { k: 4, f: 1, x: 95, iy: 690, e: '🎬', t: '극장에서 영화', tx: 215, fr: ['popcorn'], bob: 1, d: -1, hrs: 2, fx: { m: 22, e: 3 }, msg: '큰 화면으로 영화 한 편. 팝콘이 빠질 수 없죠.' },
     { k: 4, f: 1, x: 495, iy: 720, e: '🍿', t: '팝콘·간식', fr: ['popcorn'], bob: 1, d: 1, hrs: .5, fx: { h: 15, m: 9 }, msg: '스낵바에서 팝콘과 과자를 챙겼어요.' },
-    { k: 4, f: 2, x: 200, iy: 1060, e: '🎮', t: '콘솔 게임', fr: ['pad1', 'pad1', 'pad1', 'pad2'], ms: 700, d: 1, hrs: 1.5, fx: { m: 17, e: -4 }, msg: '빈백에 파묻혀 게임 삼매경.' }
+    { k: 4, f: 2, x: 200, iy: 1060, e: '🎮', t: '콘솔 게임', fr: ['pad1', 'pad1', 'pad1', 'pad2'], ms: 700, d: 1, hrs: 1.5, fx: { m: 17, e: -4 }, msg: '빈백에 파묻혀 게임 삼매경.' },
+
+    { k: 5, f: 0, x: 110, iy: 372, e: '💧', t: '물 주기', tx: 150, fr: ['water'], bob: 1, d: 1, hrs: .5, fx: { m: 8 }, msg: '잎이 싱그럽게 반짝여요.' },
+    { k: 5, f: 0, x: 240, iy: 455, e: '🥬', t: '채소 수확', tx: 250, fr: ['harvest'], bob: 1, hrs: 1, fx: { m: 10, e: -4 }, daily: 1, sup: { food: 12 }, msg: '바구니 가득 채소를 땄어요.' },
+    { k: 5, f: 0, x: 540, iy: 532, e: '🌱', t: '모종 심기', fr: ['water'], bob: 1, d: 1, hrs: 1, fx: { m: 9, e: -3 }, msg: '작은 모종을 옮겨 심었어요. 내일이 기다려져요.' },
+    { k: 5, f: 1, x: 150, iy: 772, e: '🚰', t: '물 정수하기', tx: 215, fr: ['box'], bob: 1, d: -1, hrs: .5, fx: { m: 5 }, daily: 1, sup: { water: 10 }, msg: '눈 녹인 물을 걸러 탱크를 채웠어요.' },
+    { k: 5, f: 1, x: 540, iy: 742, e: '🐠', t: '수족관 구경', tx: 520, fr: ['relax'], d: 1, hrs: 1, fx: { m: 14, e: 4 }, msg: '물고기를 멍하니 바라봤어요. 마음이 고요해져요.' },
+    { k: 5, f: 2, x: 220, iy: 1072, e: '🧺', t: '수확물 저장', fr: ['box'], bob: 1, d: -1, hrs: .5, fx: { m: 7, e: -3 }, msg: '병조림이 한 줄 더 늘었어요.' },
+    { k: 5, f: 2, x: 570, iy: 1042, e: '🍄', t: '버섯 따기', tx: 560, fr: ['harvest'], bob: 1, hrs: .5, fx: { m: 8 }, daily: 1, sup: { food: 8 }, msg: '통통한 버섯을 한 바구니 땄어요.' }
   ];
 
   var EVENTS = [
@@ -278,7 +301,20 @@ button:focus-visible { outline: 2px solid var(--lamp); outline-offset: 2px; }
   player.img = player.el.querySelector('img'); cat.img = cat.el.querySelector('img');
 
   var state = load() || fresh();
-  state.shirt = (state.shirt || 0) % NSHIRT;
+  // 예전 저장 데이터에 없는 값은 채워 넣는다
+  function norm(s) {
+    s.shirt = (s.shirt || 0) % NSHIRT;
+    if (s.food == null) { s.food = 642; s.water = 428; }   // 처음엔 214일치 (하루 식량 3, 물 2)
+    s.used = s.used || {}; s.cat = s.cat || { name: '', love: 0 };
+    return s;
+  }
+  norm(state);
+  function daysLeft() { return Math.floor(Math.min(state.food / 3, state.water / 2)); }
+  function supply(o) {
+    var parts = [];
+    for (var k in o) { state[k] = Math.max(0, state[k] + o[k]); parts.push((k === 'food' ? '식량' : '물') + (o[k] > 0 ? ' +' : ' ') + o[k]); }
+    setTimeout(function () { float(parts.join(' · ') + ' → ' + daysLeft() + '일 버틸 수 있음'); }, 1100); render();
+  }
   function fresh() {
     return { day: 1, hour: 7, s: { h: 70, e: 80, m: 60, c: 70 }, hearts: 0, unlocked: 1, shirt: 0,
       weather: { type: 'snow', lvl: 0 }, forecast: { type: 'snow', lvl: 1 }, candle: false, intro: false };
@@ -488,11 +524,17 @@ button:focus-visible { outline: 2px solid var(--lamp); outline-offset: 2px; }
   async function doAct(a, el) {
     if (sleeping) { wake(); return; }
     if (busy) { say('지금 하던 걸 마저 하고요.'); return; }
+    var ai = ACTS.indexOf(a);
+    if (a.sp === 'scav' && state.weather.type !== 'calm') { say('지금 나가면 위험해요. 재난이 그친 맑은 날에만 나갈 수 있어요.'); return; }
+    if ((a.daily || a.sp === 'scav') && state.used[ai] === state.day) { say(a.sp === 'scav' ? '오늘은 이미 다녀왔어요. 다음 맑은 날에 또 가요.' : '오늘은 이미 했어요. 내일 다시 오세요.'); return; }
     var id = ++cmd, ok = function () { return id === cmd; };
     follow = true; say(a.t + ' 하러 가는 중…');
     if (!await moveTo(player, gfloor(a.k, a.f), Z[a.k].ox + (a.tx || a.x), ok)) return;
     busy = true;
     if (a.sp === 'sleep') { startSleep(a, el); return; }
+    if (a.sp === 'scav') { scavenge(a); return; }
+    if (a.sp === 'radio') { busy = false; idle(player); face(player, 1); radioMenu(); return; }
+    if (a.sp === 'game') { miniGame(a); return; }
     if (el) el.hidden = true; say(a.t + ' 중…');
     if (a.d) face(player, a.d);
     if (a.sp === 'peri') { view.scrollTo({ top: 0, behavior: 'smooth' }); follow = false; }
@@ -502,6 +544,8 @@ button:focus-visible { outline: 2px solid var(--lamp); outline-offset: 2px; }
     var sp = special(a);
     if (a.sp === 'shirt') { setAnim(player, ['cheer']); await wait(900); }
     gain(a.fx || {}, null);
+    if (a.sup) supply(a.sup);
+    if (a.daily) state.used[ai] = state.day;
     say(sp || a.msg || (a.t + ' 완료.'));
     if (hsMap[ACTS.indexOf(a)]) hsMap[ACTS.indexOf(a)].hidden = false; if (el) el.hidden = false;
     busy = false; idle(player); render(); save();
@@ -513,11 +557,44 @@ button:focus-visible { outline: 2px solid var(--lamp); outline-offset: 2px; }
     await wait(dur);
     b.hidden = true; blip();
   }
+  // 지상 파밍: 재난이 그친 맑은 날, 하루 한 번
+  async function scavenge(a) {
+    say('두툼하게 챙겨 입고 지상으로 올라가는 중…'); setAnim(player, ['parka']); face(player, 1);
+    view.scrollTo({ top: 0, behavior: 'smooth' }); follow = false;
+    await wait(1000); player.el.style.opacity = 0; say('지상에서 쓸 만한 물자를 찾는 중…');
+    await wait(3400); player.el.style.opacity = 1; blip();
+    var f = 6 + Math.floor(Math.random() * 13), w = 4 + Math.floor(Math.random() * 9), r = Math.random(), extra = '';
+    if (r < .2) { love(10); extra = ' ' + catName() + ' 장난감도 주웠어요!'; }
+    else if (r < .4) { state.hearts += 10; extra = ' 쓸 만한 부품도 찾았어요.'; }
+    state.used[ACTS.indexOf(a)] = state.day; hours(3); gain({ e: -15, c: -10, m: 8 }, null); supply({ food: f, water: w });
+    say('무사히 돌아왔어요. 식량 +' + f + ', 물 +' + w + '.' + extra);
+    await wait(900); busy = false; idle(player); render(); save();
+  }
+  // 오락실 미니게임: 20초 동안 불 켜진 칸의 생쥐를 잡는다
+  function miniGame(a) {
+    setAnim(player, ['arcade'], 0, { bob: 2 }); if (a.d) face(player, a.d); say('오락기 한 판 중…');
+    var score = 0, left = 20, cur = -1, h = '<span class="mg">';
+    for (var i = 0; i < 9; i++) h += '<button type="button" data-i="' + i + '" aria-label="칸 ' + (i + 1) + '"></button>';
+    modal('생쥐 잡기', h + '</span><span id="mg-info"></span>', [], true);
+    var cells = $('m-p').querySelectorAll('.mg button');
+    function info() { $('mg-info').textContent = '남은 시간 ' + left + '초 · ' + score + '점 · 최고 ' + (state.best || 0) + '점'; }
+    function next() { if (cur >= 0) cells[cur].classList.remove('on'); var n; do { n = Math.floor(Math.random() * 9); } while (n === cur); cur = n; cells[cur].classList.add('on'); }
+    Array.prototype.forEach.call(cells, function (c) { c.onclick = function () { if (+c.dataset.i === cur) { score++; note(700 + score * 25, 0, .08, 'square', .04); next(); info(); } }; });
+    next(); info();
+    var mover = setInterval(next, 850), timer = setInterval(function () { left--; info(); if (left <= 0) end(); }, 1000);
+    function end() {
+      clearInterval(mover); clearInterval(timer); $('modal').hidden = true;
+      var rec = score > (state.best || 0); if (rec) state.best = score;
+      hours(a.hrs || 1); gain({ m: 8 + Math.min(14, Math.round(score / 2)), e: -5 }, null);
+      say((rec ? '신기록! ' : '') + score + '점. ' + (score >= 15 ? catName() + '도 놀란 눈치예요.' : '다음엔 더 잘할 수 있어요.'));
+      busy = false; idle(player); blip(); render(); save();
+    }
+  }
   function special(a) {
     var w = state.weather;
-    if (a.sp === 'peri') return '바깥은 ' + WNAME[w.type] + ' (' + LNAME[w.lvl] + '). 여기 안은 22도예요. 내려가길 잘했어요.';
+    if (a.sp === 'peri') return w.type === 'calm' ? '바깥이 고요해요. 오늘은 지상에 나가 물자를 주울 수 있어요.' : '바깥은 ' + wtxt(w) + '. 여기 안은 22도예요. 내려가길 잘했어요.';
     if (a.sp === 'shirt') { state.shirt = (state.shirt + 1) % NSHIRT; preload(); return a.msg; }
-    if (a.sp === 'stock') return '선반을 세어 봤어요. 앞으로 ' + Math.max(30, 214 - state.day + state.unlocked * 20) + '일은 거뜬히 버틸 수 있어요.';
+    if (a.sp === 'stock') return '선반을 세어 봤어요. 식량 ' + state.food + '끼, 물 ' + state.water + 'L. 앞으로 ' + daysLeft() + '일은 버틸 수 있어요.';
     if (a.sp === 'score') return '신기록! ' + (Math.floor(Math.random() * 90) * 100 + 12300).toLocaleString() + '점. 고양이는 관심 없대요.';
     if (a.sp === 'diary') return state.day + '일째 일기: "밖은 ' + WNAME[w.type] + '. 나는 따뜻하다."';
     return '';
@@ -538,7 +615,8 @@ button:focus-visible { outline: 2px solid var(--lamp); outline-offset: 2px; }
     markSleep(true);
     say(sleeping.night ? '쿨쿨… 깨우려면 화면을 한 번 더 누르세요.' : '낮잠 자는 중… 깨우려면 화면을 한 번 더 누르세요.');
     cat.hold = true; var cid = ++cat.job;
-    moveTo(cat, player.floor, player.x + 95, function () { return cid === cat.job; }).then(function (r) { if (r && sleeping) setAnim(cat, ['cat-sleep']); });
+    var onBed = state.cat.love >= 50;   // 친해지면 침대에 올라와 같이 잔다
+    moveTo(cat, player.floor, player.x + (onBed ? 62 : 95), function () { return cid === cat.job; }).then(function (r) { if (r && sleeping) setAnim(cat, ['cat-sleep'], 0, { lift: onBed ? a.lift : 0 }); });
   }
   async function wake() {
     var s = sleeping; if (!s || s.waking) return; s.waking = true;
@@ -555,16 +633,21 @@ button:focus-visible { outline: 2px solid var(--lamp); outline-offset: 2px; }
   function newDay(bed) {
     state.day++; state.hour = 7; state.weather = state.forecast; state.forecast = roll(); state.candle = false;
     world.classList.remove('candle'); state.hearts += 5;
+    state.food = Math.max(0, state.food - 3); state.water = Math.max(0, state.water - 2);
+    if (daysLeft() === 0) state.s.m = clamp(state.s.m - 15);
+    if (state.day > 365) { state.weather = { type: 'calm', lvl: 0 }; state.forecast = { type: 'calm', lvl: 0 }; }
     var ms = MILE[state.day - 1];
     if (ms) { state.hearts += ms; setTimeout(function () { float('도장 ' + (state.day - 1) + '개 달성! 아늑함 +' + ms); buzz([60, 40, 60]); render(); }, 1600); }
     weatherFx();
     var w = state.weather;
-    if (state.day > 365) { modal('365일을 버텼어요', '재난이 끝났어요. 해치를 열자 조용한 아침 하늘이 보여요.\n고양이가 먼저 밖으로 뛰어나갑니다.', [['벙커에서 계속 지내기', function () {}]]); }
-    say(state.day + '일째 아침. 달력에 도장 쾅! 오늘 바깥은 ' + WNAME[w.type] + ' (' + LNAME[w.lvl] + ')' + (bed ? '.' : '. 소파라 조금 찌뿌둥해요.'));
+    if (state.day > 365) { buzz([80, 60, 80, 60, 200]); view.scrollTo({ top: 0, behavior: 'smooth' }); modal('365일을 버텼어요', '재난이 끝났어요.\n해치를 열자 금빛 아침 하늘이 보여요. ' + catName() + '가 먼저 밖으로 뛰어나갑니다.\n\n이제 바깥은 늘 맑아요. 벙커는 여전히 당신의 집이에요.', [['벙커에서 계속 지내기', function () {}]]); }
+    say(state.day + '일째 아침. 달력에 도장 쾅! 오늘 바깥은 ' + wtxt(w) + (w.type === 'calm' ? '. 지상에 나갈 수 있어요' : '') + (daysLeft() === 0 ? '. 물자가 바닥났어요' : '') + (bed ? '.' : '. 소파라 조금 찌뿌둥해요.'));
     if (state.day <= 365 && Math.random() < .4) setTimeout(function () { var ev = EVENTS[Math.floor(Math.random() * EVENTS.length)]; modal(ev.t, ev.p, ev.o); }, 900);
   }
   function roll() {
-    var r = Math.random(), type = r < .5 ? 'snow' : r < .7 ? 'storm' : r < .85 ? 'quake' : 'fire';
+    if (state.day > 365) return { type: 'calm', lvl: 0 };
+    var r = Math.random(), type = r < .42 ? 'snow' : r < .59 ? 'storm' : r < .72 ? 'quake' : r < .85 ? 'fire' : 'calm';
+    if (type === 'calm') return { type: 'calm', lvl: 0 };
     var p2 = Math.min(.1 + state.day / 365 * .4, .5), q = Math.random();
     return { type: type, lvl: q < p2 ? 2 : q < p2 + .4 ? 1 : 0 };
   }
@@ -601,8 +684,10 @@ button:focus-visible { outline: 2px solid var(--lamp); outline-offset: 2px; }
     $('grade').innerHTML = '<b>' + GRADE[state.unlocked - 1] + '</b>';
     $('clock').textContent = (hh < 10 ? '0' : '') + hh + ':' + (mm < 10 ? '0' : '') + mm + ' · 365일 중';
     $('hearts').textContent = '아늑함 ' + state.hearts;
-    $('today').innerHTML = '오늘 <b>' + WNAME[w.type] + ' · ' + LNAME[w.lvl] + '</b>'; $('today').classList.toggle('bad', w.lvl === 2);
-    $('tmrw').innerHTML = '내일 예보 <b>' + WNAME[f.type] + ' · ' + LNAME[f.lvl] + '</b>'; $('tmrw').classList.toggle('bad', f.lvl === 2);
+    $('today').innerHTML = '오늘 <b>' + wtxt(w) + '</b>'; $('today').classList.toggle('bad', w.lvl === 2);
+    $('tmrw').innerHTML = '내일 예보 <b>' + wtxt(f) + '</b>';
+    var dl = daysLeft(); $('left').innerHTML = '<b>' + dl + '일</b> 버틸 수 있음'; $('left').classList.toggle('bad', dl < 10);
+    var sb = hsMap[1]; if (sb) sb.style.opacity = w.type === 'calm' && state.used[1] !== state.day ? '' : '.4'; $('tmrw').classList.toggle('bad', f.lvl === 2);
     ['h', 'e', 'm', 'c'].forEach(function (k) { var el = $('b-' + k); el.style.setProperty('--v', s[k] + '%'); el.classList.toggle('low', s[k] < 25); });
     var b = $('digbtn'), nx = SEGS[state.unlocked];
     if (b && nx) b.style.borderColor = state.hearts >= nx.cost ? '' : 'var(--line)';
@@ -613,7 +698,7 @@ button:focus-visible { outline: 2px solid var(--lamp); outline-offset: 2px; }
     $('lamp').textContent = state.lamp ? '취침등 끄기' : '취침등 켜기';
     $('lamp').classList.toggle('on', !!state.lamp);
   }
-  var GRADE = ['낡은 대피소', '아늑한 벙커', '아늑한 벙커', '근사한 벙커', '지하 리조트'];
+  var GRADE = ['낡은 대피소', '아늑한 벙커', '아늑한 벙커', '근사한 벙커', '지하 리조트', '자급자족 낙원'];
   var MILE = { 7: 20, 30: 50, 100: 120, 200: 200, 365: 500 };   // 도장 개수별 보너스 아늑함
   function buzz(p) { try { if (navigator.vibrate) navigator.vibrate(p); } catch (e) {} }
   function say(t) { $('status').textContent = t; }
@@ -632,7 +717,7 @@ button:focus-visible { outline: 2px solid var(--lamp); outline-offset: 2px; }
   function weatherFx() {
     var t = state.weather.type, img = t === 'storm' ? (C > 1 ? 'url(img/bedroom.webp)' : 'none') : 'url(img/cross-' + t + '.webp)';
     Array.prototype.forEach.call(skiesEl.children, function (s) { s.style.backgroundImage = img; });
-    parts = []; var n = (t === 'quake' ? 25 : 70 + state.weather.lvl * 50) * C;
+    parts = []; var n = (t === 'calm' ? 0 : t === 'quake' ? 25 : 70 + state.weather.lvl * 50) * C;
     for (var i = 0; i < n; i++) parts.push({ x: Math.random() * WW, y: Math.random() * 150, s: Math.random() * .8 + .6 });
     wind();
   }
@@ -658,7 +743,7 @@ button:focus-visible { outline: 2px solid var(--lamp); outline-offset: 2px; }
   }, 9000);
 
   var ac = null, lp = null, wg = null, bp = null, rg = null, gust = null, crackT = 0;
-  var SND = { snow: { f: 430, q: 5, wind: .55, rain: 0 }, storm: { f: 520, q: 2.5, wind: .5, rain: .09 }, quake: { f: 70, q: 1, wind: .9, rain: 0 }, fire: { f: 230, q: 1.2, wind: .35, rain: 0 } };
+  var SND = { snow: { f: 430, q: 5, wind: .55, rain: 0 }, storm: { f: 520, q: 2.5, wind: .5, rain: .09 }, quake: { f: 70, q: 1, wind: .9, rain: 0 }, fire: { f: 230, q: 1.2, wind: .35, rain: 0 }, calm: { f: 300, q: 1, wind: .1, rain: 0 } };
   function soundOn() {
     if (ac) { ac.close(); ac = null; $('snd').textContent = '소리 켜기'; return; }
     try {
@@ -687,6 +772,16 @@ button:focus-visible { outline: 2px solid var(--lamp); outline-offset: 2px; }
     wg.gain.setTargetAtTime(c.wind * vol, t, .3); gust.gain.setTargetAtTime(c.wind * vol * .45, t, .3);
     rg.gain.setTargetAtTime(c.rain * vol, t, .3);
   }
+  var tick = 0;
+  setInterval(function () {   // 방 분위기 소리 (소리를 켰을 때만)
+    if (!ac || sleeping || !F[player.floor]) return;
+    var z = SEGS[F[player.floor].zone].key, r = Math.random();
+    if (z === 'arcade' && r < .5) note(400 + Math.floor(Math.random() * 8) * 110, 0, .07, 'square', .012);
+    else if (z === 'bath' && r < .35) note(500 + Math.random() * 500, 0, .09, 'sine', .03);
+    else if (z === 'burger' && r < .6) note(3000 + Math.random() * 3000, 0, .04, 'sawtooth', .006);
+    else if (z === 'bedroom') { tick ^= 1; if (tick) note(1500, 0, .015, 'square', .01); }
+    else if (z === 'green' && r < .25) note(2400 + Math.random() * 900, 0, .06, 'sine', .015);
+  }, 600);
   setInterval(function () {   // 산불: 불규칙한 타닥 소리
     if (!ac || state.weather.type !== 'fire' || view.scrollTop / scale > 700) return;
     if (Math.random() < .5) note(900 + Math.random() * 1500, 0, .03, 'square', .03);
@@ -717,22 +812,101 @@ button:focus-visible { outline: 2px solid var(--lamp); outline-offset: 2px; }
       if (!cat.hold && id === cat.job) setAnim(cat, CAT_IDLE[Math.floor(Math.random() * CAT_IDLE.length)], 700);
     }
   }
-  $('cat').onclick = async function (ev) {
-    ev.stopPropagation();
-    if (sleeping) { wake(); return; }
-    if (busy) return;
-    var id = ++cmd; follow = true; cat.hold = true; cat.job++; setAnim(cat, ['cat-look']); say('고양이에게 가는 중…');
+  // ── 라디오: 벙커 FM(게임이 직접 연주)과 인터넷 방송 ──
+  var RADIO = [
+    { n: '벙커 FM · 잔잔한 연주', gen: 1 },
+    { n: 'Groove Salad · 편안한 전자음악', u: 'https://ice1.somafm.com/groovesalad-128-mp3' },
+    { n: 'Drone Zone · 잠들기 좋은 소리', u: 'https://ice1.somafm.com/dronezone-128-mp3' },
+    { n: 'Lush · 감성 보컬', u: 'https://ice1.somafm.com/lush-128-mp3' },
+    { n: 'Illinois Street Lounge · 옛 라운지', u: 'https://ice1.somafm.com/illstreet-128-mp3' },
+    { n: 'Folk Forward · 포크', u: 'https://ice1.somafm.com/folkfwd-128-mp3' }
+  ];
+  var radioEl = null, radioGen = null, radioOn = -1;
+  function radioStop() {
+    if (radioEl) { radioEl.onerror = null; radioEl.pause(); radioEl.removeAttribute('src'); radioEl.load(); radioEl = null; }
+    if (radioGen) { clearInterval(radioGen.t); try { radioGen.ctx.close(); } catch (e) {} radioGen = null; }
+    radioOn = -1;
+  }
+  function radioFail() { say('라디오에 연결하지 못했어요. 인터넷 연결을 확인해 주세요.'); radioStop(); }
+  function radioPlay(i) {
+    radioStop(); var ch = RADIO[i]; radioOn = i;
+    if (ch.gen) { if (genRadio()) say('♪ 벙커 FM을 틀었어요.'); else { say('이 기기에서는 소리를 낼 수 없어요.'); radioOn = -1; } }
+    else {
+      say('주파수를 맞추는 중…');
+      radioEl = new Audio(ch.u); radioEl.volume = .7; radioEl.onerror = radioFail;
+      var pr = radioEl.play(); if (pr && pr.then) pr.then(function () { say('♪ ' + ch.n + ' 재생 중'); }).catch(radioFail);
+    }
+    if (radioOn >= 0 && state.radioDay !== state.day) { state.radioDay = state.day; gain({ m: 6 }, null); }
+  }
+  function genRadio() {
+    try {
+      var ctx = new (window.AudioContext || window.webkitAudioContext)(), out = ctx.createGain(), lp2 = ctx.createBiquadFilter();
+      out.gain.value = .5; lp2.type = 'lowpass'; lp2.frequency.value = 1700; out.connect(lp2); lp2.connect(ctx.destination);
+      var scale = [220, 261.63, 293.66, 329.63, 392, 440, 523.25], roots = [0, 3, 4, 2], step = 0;
+      var tone = function (f, d, type, g) {
+        var o = ctx.createOscillator(), gn = ctx.createGain(), t = ctx.currentTime;
+        o.type = type; o.frequency.value = f; gn.gain.setValueAtTime(.0001, t); gn.gain.exponentialRampToValueAtTime(g, t + .06);
+        gn.gain.exponentialRampToValueAtTime(.0001, t + d); o.connect(gn); gn.connect(out); o.start(t); o.stop(t + d + .05);
+      };
+      var play = function () {
+        var root = roots[Math.floor(step / 8) % 4];
+        if (step % 8 === 0) [0, 2, 4].forEach(function (k) { tone(scale[(root + k) % 7] / 2, 4.2, 'sine', .07); });
+        if (Math.random() < .68) tone(scale[(root + [0, 2, 4, 5, 1][Math.floor(Math.random() * 5)]) % 7] * (Math.random() < .3 ? 2 : 1), 1.3, 'triangle', .07);
+        step++;
+      };
+      radioGen = { ctx: ctx, t: setInterval(play, 480) }; play(); return true;
+    } catch (e) { return false; }
+  }
+  function radioMenu() {
+    var opts = RADIO.map(function (ch, i) { return [(i === radioOn ? '▶ ' : '') + ch.n, function () { radioPlay(i); }]; });
+    opts.push(['라디오 끄기', function () { radioStop(); say('라디오를 껐어요.'); }], ['닫기', function () {}]);
+    modal('라디오', '벙커 FM은 인터넷 없이도 나와요.\n나머지는 인터넷 방송(SomaFM)이라 데이터가 쓰여요.', opts);
+  }
+
+  // ── 고양이 돌보기 ──
+  function catName() { return state.cat.name || '고양이'; }
+  function love(n) { state.cat.love = Math.max(0, Math.min(100, state.cat.love + n)); }
+  async function withCat(kind) {
+    if (busy || sleeping) return;
+    var id = ++cmd; follow = true; cat.hold = true; cat.job++; setAnim(cat, ['cat-look']); say(catName() + '에게 가는 중…');
     await wait(300);
     if (Math.abs(cat.y - F[cat.floor].y) > 1) { cat.y = F[cat.floor].y; place(cat); }
     var side = player.x < cat.x ? -1 : 1, ox = F[cat.floor].ox;
     var px = Math.max(ox + 45, Math.min(ox + 707, cat.x + side * 105));
     if (await moveTo(player, cat.floor, px, function () { return id === cmd; })) {
-      busy = true; face(player, cat.x - player.x); setAnim(cat, ['cat-belly']);
-      await act('💕', ['pet'], 0, { bob: 1 }, 2600); hours(.25); gain({ m: 9 }, null);
-      say(['골골골. 고양이가 손에 머리를 비벼요.', '야옹. 배를 보여주며 뒹굴었어요.', '고양이가 눈을 천천히 깜빡였어요.'][Math.floor(Math.random() * 3)]);
-      busy = false; idle(player);
+      busy = true; face(player, cat.x - player.x);
+      if (kind === 'feed' && state.food < 1) say('줄 밥이 없어요. 물자를 먼저 구해야 해요.');
+      else if (kind === 'feed') {
+        var first = state.cat.fed !== state.day; state.cat.fed = state.day; state.food--;
+        setAnim(cat, ['cat-groom', 'cat-sit'], 520); await act('🐟', ['pet'], 0, { bob: 1 }, 2800);
+        hours(.25); love(first ? 8 : 1); gain({ m: 6 }, null);
+        say(first ? catName() + '가 그릇을 싹 비웠어요. (식량 -1)' : '방금 먹었는데 또 먹네요. (식량 -1)');
+      } else if (kind === 'play') {
+        setAnim(cat, ['cat-stretch', 'cat-belly', 'cat-look'], 450); await act('🪶', ['wand'], 0, { bob: 2 }, 3200);
+        hours(.5); love(5); gain({ m: 12, e: -4 }, null); say(catName() + '가 깃털을 쫓아 펄쩍펄쩍 뛰었어요.');
+      } else {
+        setAnim(cat, ['cat-belly']); await act('💕', ['pet'], 0, { bob: 1 }, 2600); hours(.25); love(3); gain({ m: 9 }, null);
+        say(['골골골. ' + catName() + '가 손에 머리를 비벼요.', '야옹. 배를 보여주며 뒹굴었어요.', catName() + '가 눈을 천천히 깜빡였어요.'][Math.floor(Math.random() * 3)]);
+      }
+      busy = false; idle(player); render(); save();
     }
     setAnim(cat, ['cat-sit']); cat.hold = false;
+  }
+  function nameCat() {
+    modal('이름 짓기', '<input id="catname" maxlength="8" placeholder="고양이 이름" autocomplete="off">', [['정하기', function () {
+      var v = $('catname').value.trim(); if (v) { state.cat.name = v; say('이제부터 ' + v + '(이)라고 불러요.'); }
+    }], ['취소', function () {}]], true);
+    $('catname').value = state.cat.name || '';
+  }
+  $('cat').onclick = function (ev) {
+    ev.stopPropagation();
+    if (sleeping) { wake(); return; }
+    if (busy) return;
+    var lv = state.cat.love, n = Math.ceil(lv / 20), hearts = '';
+    for (var i = 0; i < 5; i++) hearts += i < n ? '♥' : '♡';
+    modal(catName(), '친밀도 ' + hearts + ' (' + lv + '/100)\n' + (lv >= 50 ? '이제 잘 때 침대에 올라와 같이 자요.' : '50이 되면 잘 때 침대에 올라와 같이 자요.'), [
+      ['쓰다듬기', function () { withCat('pet'); }], ['밥 주기 (식량 1)', function () { withCat('feed'); }], ['놀아주기', function () { withCat('play'); }],
+      ['이름 짓기', nameCat], ['닫기', function () {}]]);
   };
 
   // 가만히 있을 때의 작은 몸짓
@@ -782,7 +956,7 @@ button:focus-visible { outline: 2px solid var(--lamp); outline-offset: 2px; }
   function resetGame() {
     modal('처음부터 다시 할까요?', '지금까지의 날짜와 구역이 모두 사라져요.', [['계속하기', function () {}], ['처음부터', function () {
       cmd++; sleeping = null; busy = false; cat.hold = false; world.classList.remove('lamp', 'candle'); $('bubble').hidden = true;
-      state = fresh(); state.intro = true; F = []; player.floor = 1; player.x = 440; cat.floor = 1; cat.x = 560;
+      state = norm(fresh()); state.intro = true; radioStop(); F = []; player.floor = 1; player.x = 440; cat.floor = 1; cat.x = 560;
       build(); idle(player); idle(cat); applyLamp(); cam(); say('1일째 아침. 다시 시작해요.');
     }]]);
   }
