@@ -813,30 +813,50 @@ button:focus-visible { outline: 2px solid var(--lamp); outline-offset: 2px; }
     }
   }
   // ── 라디오: 벙커 FM(게임이 직접 연주)과 인터넷 방송 ──
+  // 방송마다 여러 서버 주소를 두고, 안 되면 다음 주소로 넘어간다
+  function soma(id) { return ['ice2', 'ice4', 'ice6', 'ice1'].map(function (h) { return 'https://' + h + '.somafm.com/' + id + '-128-mp3'; }); }
   var RADIO = [
     { n: '벙커 FM · 잔잔한 연주', gen: 1 },
-    { n: 'Groove Salad · 편안한 전자음악', u: 'https://ice1.somafm.com/groovesalad-128-mp3' },
-    { n: 'Drone Zone · 잠들기 좋은 소리', u: 'https://ice1.somafm.com/dronezone-128-mp3' },
-    { n: 'Lush · 감성 보컬', u: 'https://ice1.somafm.com/lush-128-mp3' },
-    { n: 'Illinois Street Lounge · 옛 라운지', u: 'https://ice1.somafm.com/illstreet-128-mp3' },
-    { n: 'Folk Forward · 포크', u: 'https://ice1.somafm.com/folkfwd-128-mp3' }
+    { n: 'Radio Paradise · 잔잔한 팝', u: ['https://stream.radioparadise.com/mellow-128', 'https://stream.radioparadise.com/mellow-64'] },
+    { n: 'Groove Salad · 편안한 전자음악', u: soma('groovesalad') },
+    { n: 'Drone Zone · 잠들기 좋은 소리', u: soma('dronezone') },
+    { n: 'Lush · 감성 보컬', u: soma('lush') },
+    { n: 'Illinois Street Lounge · 옛 라운지', u: soma('illstreet') },
+    { n: 'Folk Forward · 포크', u: soma('folkfwd') }
   ];
-  var radioEl = null, radioGen = null, radioOn = -1;
+  var radioEl = null, radioGen = null, radioOn = -1, radioTry = 0, radioTimer = null;
   function radioStop() {
-    if (radioEl) { radioEl.onerror = null; radioEl.pause(); radioEl.removeAttribute('src'); radioEl.load(); radioEl = null; }
+    radioTry++; clearTimeout(radioTimer);
+    if (radioEl) { radioEl.onerror = radioEl.onplaying = null; radioEl.pause(); radioEl.removeAttribute('src'); radioEl.load(); radioEl = null; }
     if (radioGen) { clearInterval(radioGen.t); try { radioGen.ctx.close(); } catch (e) {} radioGen = null; }
     radioOn = -1;
   }
-  function radioFail() { say('라디오에 연결하지 못했어요. 인터넷 연결을 확인해 주세요.'); radioStop(); }
   function radioPlay(i) {
     radioStop(); var ch = RADIO[i]; radioOn = i;
     if (ch.gen) { if (genRadio()) say('♪ 벙커 FM을 틀었어요.'); else { say('이 기기에서는 소리를 낼 수 없어요.'); radioOn = -1; } }
-    else {
-      say('주파수를 맞추는 중…');
-      radioEl = new Audio(ch.u); radioEl.volume = .7; radioEl.onerror = radioFail;
-      var pr = radioEl.play(); if (pr && pr.then) pr.then(function () { say('♪ ' + ch.n + ' 재생 중'); }).catch(radioFail);
-    }
+    else tryStream(ch, 0, radioTry);
     if (radioOn >= 0 && state.radioDay !== state.day) { state.radioDay = state.day; gain({ m: 6 }, null); }
+  }
+  function tryStream(ch, k, tag) {
+    if (tag !== radioTry) return;
+    if (k >= ch.u.length) {
+      radioStop();
+      say(navigator.onLine === false ? '인터넷이 끊겨 있어요. 벙커 FM은 인터넷 없이 나와요.' : '이 방송 서버에 연결되지 않아요. 다른 채널이나 벙커 FM을 골라 보세요.');
+      return;
+    }
+    say('주파수를 맞추는 중… (' + (k + 1) + '/' + ch.u.length + ')');
+    if (radioEl) { radioEl.onerror = radioEl.onplaying = null; radioEl.pause(); radioEl.removeAttribute('src'); radioEl.load(); }
+    var el = radioEl = new Audio(); el.preload = 'none'; el.volume = .7;
+    var next = function () { if (tag === radioTry && el === radioEl) { clearTimeout(radioTimer); tryStream(ch, k + 1, tag); } };
+    el.onerror = next;
+    el.onplaying = function () { if (tag === radioTry) { clearTimeout(radioTimer); say('♪ ' + ch.n + ' 재생 중'); } };
+    clearTimeout(radioTimer); radioTimer = setTimeout(next, 9000);   // 9초 안에 소리가 안 나오면 다음 서버
+    el.src = ch.u[k];
+    var pr = el.play();
+    if (pr && pr.catch) pr.catch(function (e) {
+      if (e && e.name === 'NotAllowedError') { clearTimeout(radioTimer); say('라디오 버튼을 한 번 더 눌러 주세요.'); radioStop(); }
+      else next();
+    });
   }
   function genRadio() {
     try {
